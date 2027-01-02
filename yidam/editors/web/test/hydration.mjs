@@ -14,8 +14,8 @@
  *
  *   - the island hydrated: Astro's client runtime removed the `ssr` marker from it;
  *   - the design system's `Input` is a *controlled* component and its `onChange` reached
- *     React — typing `gauge` took the table from 4 rows to 1, and the helper text from
- *     "4 nodes" to "1 of 4";
+ *     React — typing `gauge` took the table from 4 rows to 1, and the live count from
+ *     "4 nodes" to "1 of 4 nodes";
  *   - its `useState` focus ring works under a real dispatched click: the border went from
  *     `#d5cfc4` (`--border-ui`) to `#d4a400` (`--border-focus` → `--gold-400`) and the box
  *     shadow to `--shadow-focus`, so the tokens resolve in the client bundle too;

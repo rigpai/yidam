@@ -169,11 +169,14 @@ build time with no `client:*` directive on any page, so React produced HTML and 
 ever shipped to a browser. Phase 2's forms are written against those components.
 
 **They survive client bundling.** [`src/islands/NodeTable.jsx`](src/islands/NodeTable.jsx) is
-the island. Its `SearchField` uses the shared `Input`. The field appears after hydration, and
-`SearchResults` announces the count. Without JavaScript the whole table is still available.
-Run `mise run edit-dev` to try the filter. Check that the gold focus ring appears, the table
-narrows as you type and clearing the field restores every row. When nothing matches,
-**Clear filter** restores the rows and returns focus to the field.
+the island. Its `SearchField` appears after hydration. Without JavaScript the whole table
+is still available. `MatchText.pattern` filters each path, label and class separately.
+`MatchText` marks every literal match with its original spelling. `SearchResults` announces
+the count and offers **Clear filter** beside it when no rows match.
+
+Run `mise run edit-dev` to try the filter. Check the gold focus ring, try a path suffix
+such as `.yml`, then type a query with no matches. Tab to **Clear filter** and press Enter.
+Every row should return with focus in the empty field.
 
 [`test/hydration.mjs`](test/hydration.mjs) holds the half a browserless CI job can hold: that
 the island is still *shipped*, and that `Input`'s own code is in the chunk the browser

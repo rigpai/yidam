@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { dirname } from 'node:path'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { createServer } from 'vite'
 import { filterNodes } from '../src/lib/filter.ts'
 import { statusRows } from '../src/lib/status.ts'
 
@@ -9,32 +13,53 @@ const nodes = [
   { node: 'axb.yml' },
 ]
 
+// Load the same JSX as Browse, including the design bundle outside this package.
+const server = await createServer({
+  root: dirname(import.meta.dirname),
+  configFile: false,
+  oxc: { jsx: { runtime: 'automatic' } },
+  server: { middlewareMode: true, hmr: false, watch: null },
+  optimizeDeps: { noDiscovery: true },
+  resolve: { dedupe: ['react', 'react-dom'] },
+})
+const { NodeResults } = await server.ssrLoadModule('/src/islands/NodeTable.jsx')
+  .finally(() => server.close())
+
+function results(query, corpus = nodes) {
+  return renderToStaticMarkup(createElement(NodeResults, { nodes: corpus, query, onClear: () => {} }))
+}
+
 test('filtering keeps the original records and matches each visible field independently', () => {
-  const { rows, parts } = filterNodes(nodes, '  FlOw ')
+  const { rows } = filterNodes(nodes, /flow/iu)
   assert.deepEqual(rows, [nodes[0]])
   assert.equal(rows[0], nodes[0])
-  assert.deepEqual(parts(nodes[0].label), ['Low ', 'FLOW', ''])
-  assert.deepEqual(parts(nodes[0].node), ['', 'flow', '/low.yml'])
-  assert.deepEqual(parts(nodes[0].class), ['', 'Flow', ''])
-  assert.deepEqual(filterNodes(nodes, 'station').rows, [nodes[1]])
-  assert.deepEqual(filterNodes(nodes, 'other').rows, [])
-  assert.deepEqual(filterNodes(nodes, 'yml low').rows, [])
+  assert.match(results('station'), /gauge\/a\.b\.yml/)
+  assert.doesNotMatch(results('other'), /<table/)
+  assert.doesNotMatch(results('yml low'), /<table/)
 })
 
-test('punctuation is literal, repeats keep their case and clearing restores the table', () => {
-  const { rows, parts } = filterNodes(nodes, 'a.b')
-  assert.deepEqual(rows, [nodes[1]])
-  assert.deepEqual(parts(nodes[1].label), ['', 'A.B', ' and ', 'a.b', ''])
-  assert.deepEqual(filterNodes(nodes, '[(').rows, [])
-  assert.deepEqual(filterNodes(nodes, '  ').rows, nodes)
-  assert.deepEqual(filterNodes(nodes, '').parts('A.B'), ['A.B'])
+test('Browse marks all matching fields, keeping punctuation and original case', () => {
+  const marks = query => [...results(query).matchAll(/<mark class="ds-match">([^<]+)<\/mark>/g)]
+    .map(match => match[1])
+  assert.deepEqual(marks('  FlOw '), ['FLOW', 'flow', 'Flow'])
+  assert.doesNotMatch(results('a.b'), /axb\.yml/)
+  assert.deepEqual(marks('a.b'), ['A.B', 'a.b', 'a.b'])
+  assert.deepEqual(marks('   '), [])
+  assert.match(results('[('), /No matches in 3 nodes\./)
 })
 
-test('the count distinguishes an empty filter result from a cleared filter', () => {
-  assert.equal(filterNodes(nodes, 'flow').message, '1 of 3 nodes')
-  assert.equal(filterNodes(nodes, 'unmatched'.repeat(100)).message, 'No matches in 3 nodes.')
-  assert.equal(filterNodes(nodes, '   ').message, '3 nodes')
-  assert.equal(filterNodes(nodes.slice(0, 1), '').message, '1 node')
+test('only a filtered empty list offers recovery beside the count', () => {
+  const empty = results('unmatched'.repeat(100))
+  assert.match(empty, /No matches in 3 nodes\./)
+  assert.doesNotMatch(empty, /unmatched|<table/)
+  assert.equal(empty.match(/Clear filter/g)?.length, 1)
+  assert.doesNotMatch(results('', []), /Clear filter/)
+  assert.match(results('flow'), /1 of 3 nodes/)
+  assert.doesNotMatch(results('flow'), /Clear filter/)
+  assert.match(results('', nodes.slice(0, 1)), />1 node</)
+  const cleared = results('   ')
+  assert.match(cleared, />3 nodes</)
+  assert.equal(cleared.match(/<tr>/g)?.length, nodes.length + 1)
 })
 
 test('standing counts preserve zero, distinguish missing counts and keep unknown report fields', () => {

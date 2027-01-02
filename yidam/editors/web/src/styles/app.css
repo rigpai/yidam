@@ -198,7 +198,7 @@ table.corpus {
 .nodes .ds-match {
   background: var(--surface-accent);
   color: var(--text-accent);
-  text-decoration-style: solid;
+  text-decoration: underline solid;
 }
 
 .node-link > :first-child .ds-match { text-decoration: none; }
@@ -214,7 +214,11 @@ table.corpus {
   margin-bottom: var(--space-1-5);
 }
 
-.node-recovery { margin-top: var(--space-2); }
+/* Leave room for the recovery button’s focus ring without moving the normal count. */
+.node-filter + .ds-results .ds-results-message:has(> button) {
+  padding-top: var(--space-1-5);
+  gap: var(--space-3);
+}
 
 @media (width < 42rem) {
   body.ds-page { padding-top: var(--space-2); }
@@ -253,8 +257,6 @@ table.corpus {
   main .ds-title { margin-bottom: var(--space-2); }
   .nodes tbody tr:first-child { padding-top: var(--space-2); }
   .node-filter { max-width: none; margin-bottom: var(--space-1); }
-  /* The shared input sets its type size inline. Keep the field at reading size on phones. */
-  .node-filter input { font-size: var(--text-base) !important; }
   .shell-header nav a { padding-block: var(--space-1-5); }
 
   .shell-header nav {

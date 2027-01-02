@@ -35,9 +35,9 @@
  * here is a `var(--…)` or a class from `app.css`, and that is held wherever it is written.
  */
 
-import React, { useId, useMemo, useState, useSyncExternalStore } from 'react'
+import React, { useMemo, useRef, useState, useSyncExternalStore } from 'react'
 
-import { Button, SearchField, SearchResults } from '../../../../design/index.js'
+import { MatchText, SearchField, SearchResults } from '../../../../design/index.js'
 import { filterNodes } from '../lib/filter.ts'
 import { nodeHref } from '../lib/graph.ts'
 
@@ -46,25 +46,15 @@ const subscribe = () => () => {}
 
 export function NodeTable({ nodes }) {
   const ready = useSyncExternalStore(subscribe, () => true, () => false)
-  const filterId = useId()
+  const inputRef = useRef(null)
   const [query, setQuery] = useState('')
-
-  const { rows, message, parts } = useMemo(() => filterNodes(nodes, query), [nodes, query])
-  function highlight(text) {
-    return parts(text).map((part, i) => i % 2 ? <mark className="ds-match" key={i}>{part}</mark> : part)
-  }
-
-  function clearFilter() {
-    setQuery('')
-    document.getElementById(filterId)?.focus()
-  }
 
   return (
     <>
       {ready && (
         <div className="node-filter">
           <SearchField
-            id={filterId}
+            inputRef={inputRef}
             label="Filter nodes"
             value={query}
             onChange={setQuery}
@@ -72,52 +62,68 @@ export function NodeTable({ nodes }) {
           />
         </div>
       )}
-      <SearchResults state={rows.length ? 'ready' : 'empty'} message={message}>
-        <table className="corpus nodes" aria-label="Corpus nodes">
-          <thead>
-            <tr>
-              <th scope="col">Node</th>
-              <th scope="col">Class</th>
-              <th scope="col">Edges</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((node) => (
-              <tr key={node.node}>
-                <td>
-                  <a className="node-link" href={nodeHref(node.node)}>
-                    {node.label && <span className="node-title">{highlight(node.label)}</span>}
-                    <code>{highlight(node.node)}</code>
-                  </a>
-                </td>
-                <td data-label="Class"><span>{node.class ? highlight(node.class) : '—'}</span></td>
-                <td data-label="Edges">
-                  {node.links?.length ? (
-                    <ul className="edges">
-                      {node.links.map((link, index) => (
-                        <li
-                          key={`${link.relationship}:${link.target}:${index}`}
-                          className={link.exists === false ? 'dangling' : undefined}
-                        >
-                          <span className="relationship">{link.relationship}</span>{' '}
-                          <code>{link.resolved || link.target}</code>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <span className="node-empty">—</span>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </SearchResults>
-      {rows.length === 0 && nodes.length > 0 && (
-        <div className="node-recovery">
-          <Button size="sm" variant="ghost" onClick={clearFilter}>Clear filter</Button>
-        </div>
-      )}
+      <NodeResults nodes={nodes} query={query} inputRef={inputRef} onClear={() => setQuery('')} />
     </>
+  )
+}
+
+export function NodeResults({ nodes, query, inputRef, onClear }) {
+  const { rows, message } = useMemo(
+    () => filterNodes(nodes, MatchText.pattern(query)),
+    [nodes, query],
+  )
+
+  return (
+    <SearchResults
+      state={rows.length ? 'ready' : 'empty'}
+      message={message}
+      onClear={nodes.length ? onClear : undefined}
+      clearLabel="Clear filter"
+      returnFocusRef={inputRef}
+    >
+      <table className="corpus nodes" aria-label="Corpus nodes">
+        <thead>
+          <tr>
+            <th scope="col">Node</th>
+            <th scope="col">Class</th>
+            <th scope="col">Edges</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((node) => (
+            <tr key={node.node}>
+              <td>
+                <a className="node-link" href={nodeHref(node.node)}>
+                  {node.label && (
+                    <span className="node-title"><MatchText text={node.label} query={query} /></span>
+                  )}
+                  <code><MatchText text={node.node} query={query} /></code>
+                </a>
+              </td>
+              <td data-label="Class">
+                <span>{node.class ? <MatchText text={node.class} query={query} /> : '—'}</span>
+              </td>
+              <td data-label="Edges">
+                {node.links?.length ? (
+                  <ul className="edges">
+                    {node.links.map((link, index) => (
+                      <li
+                        key={`${link.relationship}:${link.target}:${index}`}
+                        className={link.exists === false ? 'dangling' : undefined}
+                      >
+                        <span className="relationship">{link.relationship}</span>{' '}
+                        <code>{link.resolved || link.target}</code>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <span className="node-empty">—</span>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </SearchResults>
   )
 }
